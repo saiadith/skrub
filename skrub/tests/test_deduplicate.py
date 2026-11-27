@@ -197,3 +197,28 @@ def test_backend_respected():
     with joblib.parallel_backend("testing") as (ba, n_jobs):
         deduplicate(X, n_jobs=n_jobs)
     assert ba.count > 0
+
+
+@pytest.mark.parametrize(
+    "X",
+    [
+        ["a"],
+        ["a", "a", "a"],
+        ["a", "b"],
+        ["a", "a", "b"],
+        ["a", "b", "c"],
+        ["a", None, "a"],
+    ],
+)
+def test_deduplicate_few_unique_values(X):
+    """deduplicate works when there are too few unique values to cluster."""
+    result = deduplicate(X).tolist()
+    assert [v for v in result if not pd.isna(v)] == [v for v in X if v is not None]
+
+
+def test__guess_clusters_tries_n_samples_minus_one():
+    """n_samples - 1 clusters is a valid candidate for the silhouette score."""
+    words = np.array(["aaaa", "aaab", "zzzz"])
+    distance = _compute_ngram_distance(words)
+    Z = linkage(distance, method="average")
+    assert _guess_clusters(Z, distance) == 2

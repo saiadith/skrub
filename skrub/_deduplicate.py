@@ -54,6 +54,10 @@ def _compute_ngram_distance(
 
 def _get_silhouette_avg(Z, n_clust, redundant_dist):
     labels = fcluster(Z, n_clust, criterion="maxclust")
+    # With tied distances, fcluster can return fewer clusters than requested,
+    # possibly too few for the silhouette score to be defined.
+    if not 2 <= len(np.unique(labels)) <= len(labels) - 1:
+        return -np.inf
     silhouette_avg = silhouette_score(redundant_dist, labels, metric="precomputed")
     return silhouette_avg
 
@@ -74,14 +78,21 @@ def _guess_clusters(Z, distance_mat, n_jobs=None):
     int
         number of clusters that maximize the silhouette score.
     """
-    max_clusters = Z.shape[0]
-    n_clusters = np.arange(2, max_clusters)
+    # The linkage matrix has one row per merge, i.e. n_samples - 1 rows.
+    n_samples = Z.shape[0] + 1
+    # The silhouette score is defined for 2 <= n_clusters <= n_samples - 1.
+    n_clusters = np.arange(2, n_samples)
+    if n_clusters.size == 0:
+        # Too few samples to compare clusterings: keep every sample apart.
+        return n_samples
     # silhouette score needs a redundant distance matrix
     redundant_dist = squareform(distance_mat)
     silhouette_scores = Parallel(n_jobs=n_jobs, prefer="processes")(
         delayed(_get_silhouette_avg)(Z, n_clust, redundant_dist)
         for n_clust in n_clusters
     )
+    if np.max(silhouette_scores) == -np.inf:
+        return n_samples
     return n_clusters[np.argmax(silhouette_scores)]
 
 
@@ -281,6 +292,9 @@ def deduplicate(
     if observed.empty:
         return pd.Series(X.tolist(), index=X.tolist())
     unique_words, counts = np.unique(observed, return_counts=True)
+    if len(unique_words) == 1:
+        # Nothing to merge.
+        return pd.Series(X.tolist(), index=X.tolist())
     distance_mat = _compute_ngram_distance(
         unique_words, ngram_range=ngram_range, analyzer=analyzer
     )

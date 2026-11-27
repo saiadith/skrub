@@ -17,6 +17,10 @@ Changes
 
 Bugfixes
 --------
+- :func:`deduplicate` no longer fails when the input has 3 or fewer unique
+  values, and now considers ``n - 1`` clusters when guessing the number of
+  clusters for ``n`` unique values.
+  :pr:`XXXX` by :user:`saiadith <saiadith>`.
 - :func:`choose_int` now samples every integer in the range uniformly during
   randomized hyperparameter search when ``low`` is negative. Previously
   ``low`` was never sampled; ``high+1`` could be sampled when ``high`` was negative and ``0`` sampled too frequently otherwise
